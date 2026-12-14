@@ -35,8 +35,8 @@ KUMULATIF_DIR = BASE_DIR / "kumulatif_harita"
 DB_PATH = BASE_DIR / "trafik_kumulatif.db"
 JSON_OUT_PATH = BASE_DIR / "trafik_ozet.json"
 
-START_TIME = (6, 30)   # 06:30
-END_TIME = (17, 0)     # 17:00
+START_TIME = (00, 15)   # 06:30
+END_TIME = (23, 00)     # 17:00
 INTERVAL_MIN = 15      # 15 dakika
 
 VIEWPORT = {"width": 1440, "height": 900}
