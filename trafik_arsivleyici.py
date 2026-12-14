@@ -6,15 +6,6 @@ Her gün 00:15 - 23:45 arası 15 dakikalık aralıklarla Google Maps trafik
 katmanının ekran görüntüsünü alır, gün gün takvim klasörlerinde saklar,
 Hafta İçi / Hafta Sonu ayrı olacak şekilde kümülatif SQLite veritabanı ve
 trafik_takvim_harita.html ile uyumlu trafik_ozet.json dosyası üretir.
-
-Kurulum:
-    pip install playwright pillow numpy
-    playwright install chromium
-
-Kullanım:
-    python trafik_arsivleyici.py --once     # Anlık tek çekim testi (İstanbul & Ankara)
-    python trafik_arsivleyici.py --daemon   # 00:15 - 23:45 arası 15 dk aralıklarla sürekli çalışır
-    python trafik_arsivleyici.py --analiz   # Mevcut arşivden kümülatif DB ve JSON üretir
 """
 
 import argparse
@@ -106,19 +97,14 @@ def init_db():
 def analyze_traffic_colors(image_path: Path) -> dict:
     """
     Google Maps ekran görüntüsündeki trafik çizgisi renklerini piksel bazında analiz eder.
-    Dönüş:
-      yesil_oran, turuncu_oran, kirmizi_oran, bordo_oran (trafik pikselleri içindeki %)
-      yogunluk_skoru (0-100 arası ağırlıklı skor)
     """
     img = Image.open(image_path).convert("RGB")
     arr = np.asarray(img, dtype=np.int16)
 
-    # Kenarlardaki UI çubuklarını hariç tut (üst 90px, sol 80px, alt 60px)
     h, w, _ = arr.shape
     roi = arr[90 : h - 60, 80 : w - 60]
     r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
 
-    # Google Maps trafik renk maskeleri (yaklaşık RGB aralıkları)
     mask_yesil = (g > 140) & (g - r > 35) & (g - b > 35) & (r < 170)
     mask_turuncu = (r > 200) & (g > 110) & (g < 220) & (b < 110) & (r - b > 100)
     mask_kirmizi = (r > 190) & (g < 105) & (b < 105) & (r - g > 90)
