@@ -28,7 +28,7 @@
             Trafik Arşivi & Kümülatif Karar Haritası
           </h1>
           <p class="text-xs text-slate-500">
-            06:30 – 17:00 (15 dk aralık) • İstanbul & Ankara • Hafta İçi / Hafta Sonu
+            00:15 – 23:45 (15 dk aralık) • İstanbul & Ankara • Hafta İçi / Hafta Sonu
           </p>
         </div>
       </div>
@@ -122,12 +122,12 @@
       <!-- 15 Dakikalık Zaman Dilimleri -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
         <div class="flex items-center justify-between mb-2">
-          <h2 class="text-sm font-bold text-slate-800">Saat Dilimi (06:30 – 17:00)</h2>
+          <h2 class="text-sm font-bold text-slate-800">Saat Dilimi (00:15 – 23:45)</h2>
           <span id="selected-time-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-900 text-white">
             08:30
           </span>
         </div>
-        <input id="time-slider" type="range" min="0" max="42" value="8" class="w-full accent-slate-900 mb-3 cursor-pointer" />
+        <input id="time-slider" type="range" min="0" max="94" value="33" class="w-full accent-slate-900 mb-3 cursor-pointer" />
         <div id="time-slots-grid" class="grid grid-cols-5 gap-1.5 max-h-56 overflow-y-auto pr-1"></div>
       </div>
     </aside>
@@ -181,11 +181,11 @@
         </div>
       </div>
 
-      <!-- 06:30 - 17:00 Kümülatif Karşılaştırma Grafiği -->
+      <!-- 00:15 - 23:45 Kümülatif Karşılaştırma Grafiği -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-sm font-bold text-slate-800">
-            06:30 – 17:00 Kümülatif Yoğunluk Eğrisi (Hafta İçi vs. Hafta Sonu)
+            00:15 – 23:45 Kümülatif Yoğunluk Eğrisi (Hafta İçi vs. Hafta Sonu)
           </h2>
           <span class="text-xs text-slate-500">0 = Çok Akıcı, 100 = Kilitli</span>
         </div>
@@ -227,17 +227,17 @@
 
     function buildSlots() {
       const slots = [];
-      let h = 6, m = 30;
-      while (h < 17 || (h === 17 && m === 0)) {
+      let h = 0, m = 15;
+      while (h < 23 || (h === 23 && m <= 45)) {
         slots.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
         m += 15;
         if (m >= 60) { m = 0; h += 1; }
       }
       return slots;
     }
-    const TIME_SLOTS = buildSlots();
+    let TIME_SLOTS = buildSlots();
 
-    // Demo veri üretici (kullanıcı kendi JSON'ını yükleyene kadar arayüzü canlı gösterir)
+    // Demo veri üretici (00:15 - 23:45)
     function createDemoData() {
       const kumulatif = {
         istanbul: { hafta_ici: {}, hafta_sonu: {} },
@@ -245,29 +245,25 @@
       };
 
       TIME_SLOTS.forEach((slot, idx) => {
-        const hour = 6.5 + idx * 0.25;
-        // İstanbul Hafta İçi: 08:00-09:30 ve 16:00-17:00 zirve
-        const istWeekday = Math.min(92, Math.max(18,
-          28 + 52 * Math.exp(-Math.pow((hour - 8.5) / 1.15, 2)) + 44 * Math.exp(-Math.pow((hour - 16.7) / 1.3, 2))
+        const hour = 0.25 + idx * 0.25;
+        const istWeekday = Math.min(94, Math.max(10,
+          12 + 58 * Math.exp(-Math.pow((hour - 8.5) / 1.2, 2)) + 64 * Math.exp(-Math.pow((hour - 18.0) / 1.5, 2))
         ));
-        // İstanbul Hafta Sonu: öğle sonrası kademeli artış
-        const istWeekend = Math.min(75, Math.max(14,
-          16 + 42 * Math.exp(-Math.pow((hour - 14.5) / 2.2, 2))
+        const istWeekend = Math.min(76, Math.max(10,
+          11 + 48 * Math.exp(-Math.pow((hour - 15.0) / 2.6, 2))
         ));
-        // Ankara Hafta İçi: 08:15-09:15 ve 16:30 zirve
-        const ankWeekday = Math.min(82, Math.max(14,
-          20 + 46 * Math.exp(-Math.pow((hour - 8.4) / 0.95, 2)) + 36 * Math.exp(-Math.pow((hour - 16.6) / 1.1, 2))
+        const ankWeekday = Math.min(84, Math.max(10,
+          10 + 52 * Math.exp(-Math.pow((hour - 8.4) / 1.0, 2)) + 54 * Math.exp(-Math.pow((hour - 17.8) / 1.3, 2))
         ));
-        // Ankara Hafta Sonu
-        const ankWeekend = Math.min(60, Math.max(12,
-          14 + 28 * Math.exp(-Math.pow((hour - 14.2) / 2.3, 2))
+        const ankWeekend = Math.min(62, Math.max(10,
+          10 + 34 * Math.exp(-Math.pow((hour - 14.8) / 2.5, 2))
         ));
 
         const toBreakdown = (skor) => {
           const s = Math.round(skor * 10) / 10;
-          const bordo = Math.max(0, Math.round((s > 60 ? (s - 55) * 0.45 : 2) * 10) / 10);
-          const kirmizi = Math.max(2, Math.round((s * 0.42) * 10) / 10);
-          const turuncu = Math.max(5, Math.round((s * 0.35) * 10) / 10);
+          const bordo = Math.max(0, Math.round((s > 60 ? (s - 55) * 0.45 : 1) * 10) / 10);
+          const kirmizi = Math.max(2, Math.round((s * 0.40) * 10) / 10);
+          const turuncu = Math.max(4, Math.round((s * 0.34) * 10) / 10);
           const yesil = Math.max(5, Math.round((100 - bordo - kirmizi - turuncu) * 10) / 10);
           return { ornek_sayisi: 12, skor: s, yesil, turuncu, kirmizi, bordo };
         };
@@ -278,9 +274,8 @@
         kumulatif.ankara.hafta_sonu[slot] = toBreakdown(ankWeekend);
       });
 
-      // Örnek 7 günlük takvim arşivi
       const takvim = [];
-      const baseDate = new Date(2026, 11, 8); // 8 Aralık 2026
+      const baseDate = new Date(2026, 11, 8);
       for (let d = 0; d < 7; d++) {
         const dtObj = new Date(baseDate.getTime() + d * 86400000);
         const y = dtObj.getFullYear();
@@ -308,11 +303,11 @@
     let state = {
       city: "istanbul",
       dayType: "hafta_ici",
-      mode: "kumulatif", // 'kumulatif' | 'takvim'
-      slotIndex: 8,      // 08:30
+      mode: "kumulatif",
+      slotIndex: Math.max(0, TIME_SLOTS.indexOf("08:30")),
       selectedDate: appData.takvim[0]?.tarih || null,
-      rangeStart: 2,     // 07:00
-      rangeEnd: 14       // 10:00
+      rangeStart: Math.max(0, TIME_SLOTS.indexOf("07:00")),
+      rangeEnd: Math.max(0, TIME_SLOTS.indexOf("10:00"))
     };
 
     // --- HARİTA KURULUMU (ArcGIS Street Map) ---
@@ -324,10 +319,10 @@
     const corridorLayer = L.layerGroup().addTo(map);
 
     function scoreToColor(skor) {
-      if (skor < 32) return "#10b981"; // Yeşil
-      if (skor < 52) return "#f59e0b"; // Turuncu
-      if (skor < 72) return "#ef4444"; // Kırmızı
-      return "#7f1d1d";                // Bordo
+      if (skor < 32) return "#10b981";
+      if (skor < 52) return "#f59e0b";
+      if (skor < 72) return "#ef4444";
+      return "#7f1d1d";
     }
 
     function scoreToLabel(skor) {
@@ -352,7 +347,7 @@
             borderWidth: 2.5,
             tension: 0.35,
             fill: true,
-            pointRadius: 2
+            pointRadius: 1.5
           },
           {
             label: "Hafta Sonu",
@@ -363,7 +358,7 @@
             borderDash: [5, 4],
             tension: 0.35,
             fill: false,
-            pointRadius: 2
+            pointRadius: 1.5
           }
         ]
       },
@@ -373,12 +368,25 @@
         interaction: { mode: "index", intersect: false },
         scales: {
           y: { min: 0, max: 100, title: { display: true, text: "Yoğunluk Skoru" } },
-          x: { ticks: { maxTicksLimit: 12 } }
+          x: { ticks: { maxTicksLimit: 16 } }
         }
       }
     });
 
-    // --- YARDIMCI VERİ OKUMA ---
+    function populateRangeSelectors() {
+      const selStart = document.getElementById("select-range-start");
+      const selEnd = document.getElementById("select-range-end");
+      selStart.innerHTML = "";
+      selEnd.innerHTML = "";
+      TIME_SLOTS.forEach((s, idx) => {
+        selStart.add(new Option(s, idx, false, idx === state.rangeStart));
+        selEnd.add(new Option(s, idx, false, idx === state.rangeEnd));
+      });
+      const slider = document.getElementById("time-slider");
+      slider.max = Math.max(0, TIME_SLOTS.length - 1);
+      if (state.slotIndex >= TIME_SLOTS.length) state.slotIndex = 0;
+    }
+
     function getSlotMetrics(city, dayType, slot, mode, selectedDate) {
       if (mode === "takvim" && selectedDate) {
         const dayObj = appData.takvim.find(d => d.tarih === selectedDate);
@@ -390,13 +398,11 @@
       };
     }
 
-    // --- ARAYÜZ GÜNCELLEME ---
     function renderAll() {
-      const slot = TIME_SLOTS[state.slotIndex];
+      const slot = TIME_SLOTS[state.slotIndex] || TIME_SLOTS[0];
       const cityCfg = CITY_CONFIG[state.city];
       const metrics = getSlotMetrics(state.city, state.dayType, slot, state.mode, state.selectedDate);
 
-      // Buton stilleri
       ["istanbul", "ankara"].forEach(c => {
         const btn = document.getElementById(`btn-city-${c}`);
         btn.className = state.city === c
@@ -416,7 +422,6 @@
           : "px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900";
       });
 
-      // Takvim bölümü görünürlüğü
       const calSec = document.getElementById("calendar-section");
       if (state.mode === "takvim") {
         calSec.classList.remove("hidden");
@@ -425,7 +430,6 @@
         calSec.classList.add("hidden");
       }
 
-      // Başlıklar
       const dayLabel = state.dayType === "hafta_ici" ? "Hafta İçi" : "Hafta Sonu";
       document.getElementById("map-title").textContent = state.mode === "takvim" && state.selectedDate
         ? `${cityCfg.ad} — ${state.selectedDate} (${slot})`
@@ -437,14 +441,12 @@
       document.getElementById("selected-time-badge").textContent = slot;
       document.getElementById("time-slider").value = state.slotIndex;
 
-      // Metrik kartları
       document.getElementById("stat-skor").textContent = `${metrics.skor} (${scoreToLabel(metrics.skor)})`;
       document.getElementById("stat-yesil").textContent = `%${metrics.yesil}`;
       document.getElementById("stat-turuncu").textContent = `%${metrics.turuncu}`;
       document.getElementById("stat-kirmizi").textContent = `%${metrics.kirmizi}`;
       document.getElementById("stat-bordo").textContent = `%${metrics.bordo}`;
 
-      // Harita koridorlarını renklerle çiz
       corridorLayer.clearLayers();
       cityCfg.corridors.forEach(corr => {
         const localScore = Math.min(100, Math.max(0, Math.round(metrics.skor * corr.baseFactor)));
@@ -457,15 +459,12 @@
         line.bindPopup(`<strong>${corr.name}</strong><br/>Tahmini Skor: ${localScore} (${scoreToLabel(localScore)})`);
       });
 
-      // Saat slotları ızgarası
       renderTimeSlotsGrid();
-
-      // En iyi çıkış saati hesapla
       renderBestDeparture();
 
-      // Grafik güncelle
       const weekdaySeries = TIME_SLOTS.map(s => appData.kumulatif?.[state.city]?.hafta_ici?.[s]?.skor ?? 0);
       const weekendSeries = TIME_SLOTS.map(s => appData.kumulatif?.[state.city]?.hafta_sonu?.[s]?.skor ?? 0);
+      trafficChart.data.labels = TIME_SLOTS;
       trafficChart.data.datasets[0].data = weekdaySeries;
       trafficChart.data.datasets[1].data = weekendSeries;
       trafficChart.update();
@@ -548,6 +547,23 @@
       `;
     }
 
+    function applyLoadedJson(parsed) {
+      if (!parsed.kumulatif) throw new Error("Geçersiz JSON formatı");
+      appData = parsed;
+      if (Array.isArray(parsed.saat_slotlari) && parsed.saat_slotlari.length > 0) {
+        TIME_SLOTS = parsed.saat_slotlari;
+        state.slotIndex = Math.max(0, TIME_SLOTS.indexOf("08:30"));
+        state.rangeStart = Math.max(0, TIME_SLOTS.indexOf("07:00"));
+        state.rangeEnd = Math.max(0, TIME_SLOTS.indexOf("10:00"));
+        populateRangeSelectors();
+      }
+      state.selectedDate = appData.takvim?.[0]?.tarih || null;
+      const banner = document.getElementById("data-mode-banner");
+      banner.className = "bg-emerald-50 border-t border-emerald-200 px-4 py-1.5 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2";
+      banner.innerHTML = `<span><strong>Gerçek Arşiv Verisi Yüklendi:</strong> ${appData.takvim?.length || 0} günlük arşiv analiz ediliyor.</span><span class="font-semibold">Canlı Arşiv Modu</span>`;
+      renderAll();
+    }
+
     // --- OLAY DİNLEYİCİLERİ ---
     document.getElementById("btn-city-istanbul").addEventListener("click", () => {
       state.city = "istanbul";
@@ -580,37 +596,22 @@
       renderAll();
     });
 
-    // Aralık seçicileri doldur
-    const selStart = document.getElementById("select-range-start");
-    const selEnd = document.getElementById("select-range-end");
-    TIME_SLOTS.forEach((s, idx) => {
-      selStart.add(new Option(s, idx, false, idx === state.rangeStart));
-      selEnd.add(new Option(s, idx, false, idx === state.rangeEnd));
-    });
-    selStart.addEventListener("change", (e) => {
+    document.getElementById("select-range-start").addEventListener("change", (e) => {
       state.rangeStart = Number(e.target.value);
       renderBestDeparture();
     });
-    selEnd.addEventListener("change", (e) => {
+    document.getElementById("select-range-end").addEventListener("change", (e) => {
       state.rangeEnd = Number(e.target.value);
       renderBestDeparture();
     });
 
-    // JSON Dosyası İçe Aktarma
     document.getElementById("file-json-input").addEventListener("change", (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
-          const parsed = JSON.parse(ev.target.result);
-          if (!parsed.kumulatif) throw new Error("Geçersiz JSON formatı");
-          appData = parsed;
-          state.selectedDate = appData.takvim?.[0]?.tarih || null;
-          const banner = document.getElementById("data-mode-banner");
-          banner.className = "bg-emerald-50 border-t border-emerald-200 px-4 py-1.5 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2";
-          banner.innerHTML = `<span><strong>Gerçek Arşiv Verisi Yüklendi:</strong> ${appData.takvim?.length || 0} günlük arşiv analiz ediliyor.</span><span class="font-semibold">Canlı Arşiv Modu</span>`;
-          renderAll();
+          applyLoadedJson(JSON.parse(ev.target.result));
         } catch (err) {
           const banner = document.getElementById("data-mode-banner");
           banner.className = "bg-red-50 border-t border-red-200 px-4 py-1.5 text-xs text-red-900 flex items-center justify-between";
@@ -620,7 +621,19 @@
       reader.readAsText(file);
     });
 
+    populateRangeSelectors();
     renderAll();
+
+    // GitHub Pages gibi bir sunucuda aynı klasörde trafik_ozet.json varsa otomatik yükle
+    (async () => {
+      try {
+        const res = await fetch("./trafik_ozet.json", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.kumulatif) applyLoadedJson(data);
+        }
+      } catch (_) {}
+    })();
   </script>
 </body>
 </html>

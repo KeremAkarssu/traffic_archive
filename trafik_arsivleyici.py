@@ -2,7 +2,7 @@
 """
 İstanbul ve Ankara Google Maps Trafik Arşivleyici & Kümülatif Analiz Aracı
 -------------------------------------------------------------------------
-Her gün 06:30 - 17:00 arası 15 dakikalık aralıklarla Google Maps trafik
+Her gün 00:15 - 23:45 arası 15 dakikalık aralıklarla Google Maps trafik
 katmanının ekran görüntüsünü alır, gün gün takvim klasörlerinde saklar,
 Hafta İçi / Hafta Sonu ayrı olacak şekilde kümülatif SQLite veritabanı ve
 trafik_takvim_harita.html ile uyumlu trafik_ozet.json dosyası üretir.
@@ -13,7 +13,7 @@ Kurulum:
 
 Kullanım:
     python trafik_arsivleyici.py --once     # Anlık tek çekim testi (İstanbul & Ankara)
-    python trafik_arsivleyici.py --daemon   # 06:30 - 17:00 arası 15 dk aralıklarla sürekli çalışır
+    python trafik_arsivleyici.py --daemon   # 00:15 - 23:45 arası 15 dk aralıklarla sürekli çalışır
     python trafik_arsivleyici.py --analiz   # Mevcut arşivden kümülatif DB ve JSON üretir
 """
 
@@ -35,8 +35,8 @@ KUMULATIF_DIR = BASE_DIR / "kumulatif_harita"
 DB_PATH = BASE_DIR / "trafik_kumulatif.db"
 JSON_OUT_PATH = BASE_DIR / "trafik_ozet.json"
 
-START_TIME = (00, 15)   # 06:30
-END_TIME = (23, 00)     # 17:00
+START_TIME = (0, 15)   # 00:15
+END_TIME = (23, 45)    # 23:45
 INTERVAL_MIN = 15      # 15 dakika
 
 VIEWPORT = {"width": 1440, "height": 900}
@@ -66,7 +66,7 @@ def get_day_type(date_obj: dt.date) -> str:
 
 
 def generate_time_slots() -> list[str]:
-    """06:30 ile 17:00 arasındaki 15 dakikalık tüm slotları üretir."""
+    """00:15 ile 23:45 arasındaki 15 dakikalık tüm slotları üretir."""
     slots = []
     cur = dt.datetime(2026, 1, 1, START_TIME[0], START_TIME[1])
     end = dt.datetime(2026, 1, 1, END_TIME[0], END_TIME[1])
@@ -174,10 +174,8 @@ def capture_slot(slot_str: str, tarih_str: str, gun_tipi: str):
             img_path = out_dir / f"{safe_slot}.png"
 
             print(f"[{tarih_str} {slot_str}] {info['ad']} yakalanıyor...")
-            # Google Maps sürekli arka plan isteği attığı için 'domcontentloaded' kullanılır
             page.goto(info["url"], wait_until="domcontentloaded", timeout=60000)
 
-            # Çerez/izin penceresi çıkarsa kapatmayı dene
             for btn_text in ["Tümünü reddet", "Reject all", "Kabul et", "Accept all"]:
                 try:
                     btn = page.get_by_role("button", name=btn_text)
@@ -187,7 +185,6 @@ def capture_slot(slot_str: str, tarih_str: str, gun_tipi: str):
                 except Exception:
                     pass
 
-            # Harita tuvalinin (canvas) yüklenmesini ve trafik katmanının çizilmesini bekle
             try:
                 page.wait_for_selector("canvas", timeout=30000)
             except Exception:
@@ -333,10 +330,10 @@ def build_cumulative_heatmaps_and_json():
 
 
 def run_daemon():
-    """06:30 - 17:00 arası her 15 dakikada bir ekran görüntüsü alır."""
+    """00:15 - 23:45 arası her 15 dakikada bir ekran görüntüsü alır."""
     init_db()
     slots = set(generate_time_slots())
-    print("Trafik Arşivleyici başlatıldı (06:30 - 17:00, 15 dk aralıklarla)...")
+    print("Trafik Arşivleyici başlatıldı (00:15 - 23:45, 15 dk aralıklarla)...")
     last_run_key = None
 
     while True:
@@ -362,7 +359,7 @@ def main():
         description="İstanbul ve Ankara Google Maps Trafik Arşivleyici"
     )
     parser.add_argument("--once", action="store_true", help="Şu anki saat için tek çekim yap")
-    parser.add_argument("--daemon", action="store_true", help="06:30-17:00 arası 15 dk döngüde çalış")
+    parser.add_argument("--daemon", action="store_true", help="00:15-23:45 arası 15 dk döngüde çalış")
     parser.add_argument("--analiz", action="store_true", help="Mevcut arşivden kümülatif JSON üret")
     args = parser.parse_args()
 
