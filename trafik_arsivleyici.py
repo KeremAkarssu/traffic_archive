@@ -20,7 +20,6 @@ Kullanım:
 import argparse
 import datetime as dt
 import json
-import os
 import sqlite3
 import time
 from pathlib import Path
@@ -120,13 +119,9 @@ def analyze_traffic_colors(image_path: Path) -> dict:
     r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
 
     # Google Maps trafik renk maskeleri (yaklaşık RGB aralıkları)
-    # Yeşil (akıcı): G belirgin şekilde R ve B'den yüksek
     mask_yesil = (g > 140) & (g - r > 35) & (g - b > 35) & (r < 170)
-    # Turuncu/Sarı (orta): R yüksek, G orta-yüksek, B düşük
     mask_turuncu = (r > 200) & (g > 110) & (g < 220) & (b < 110) & (r - b > 100)
-    # Kırmızı (yoğun): R yüksek, G ve B düşük
     mask_kirmizi = (r > 190) & (g < 105) & (b < 105) & (r - g > 90)
-    # Bordo (durma noktası): koyu kırmızı
     mask_bordo = (r >= 95) & (r <= 190) & (g < 65) & (b < 65) & (r - g > 50)
 
     c_yesil = int(np.sum(mask_yesil))
@@ -149,7 +144,6 @@ def analyze_traffic_colors(image_path: Path) -> dict:
     p_kirmizi = round(c_kirmizi / toplam_trafik * 100, 2)
     p_bordo = round(c_bordo / toplam_trafik * 100, 2)
 
-    # Ağırlıklı yoğunluk skoru (0 = tamamen açık, 100 = tamamen durma noktası)
     skor = (
         c_yesil * 10
         + c_turuncu * 45
@@ -180,7 +174,8 @@ def capture_slot(slot_str: str, tarih_str: str, gun_tipi: str):
             img_path = out_dir / f"{safe_slot}.png"
 
             print(f"[{tarih_str} {slot_str}] {info['ad']} yakalanıyor...")
-            page.goto(info["url"], wait_until="networkidle", timeout=60000)
+            # Google Maps sürekli arka plan isteği attığı için 'domcontentloaded' kullanılır
+            page.goto(info["url"], wait_until="domcontentloaded", timeout=60000)
 
             # Çerez/izin penceresi çıkarsa kapatmayı dene
             for btn_text in ["Tümünü reddet", "Reject all", "Kabul et", "Accept all"]:
@@ -192,8 +187,12 @@ def capture_slot(slot_str: str, tarih_str: str, gun_tipi: str):
                 except Exception:
                     pass
 
-            # Trafik katmanının ve harita karolarının yüklenmesi için kısa bekleme
-            page.wait_for_timeout(4500)
+            # Harita tuvalinin (canvas) yüklenmesini ve trafik katmanının çizilmesini bekle
+            try:
+                page.wait_for_selector("canvas", timeout=30000)
+            except Exception:
+                pass
+            page.wait_for_timeout(7000)
             page.screenshot(path=str(img_path))
 
             metrikler = analyze_traffic_colors(img_path)
@@ -254,7 +253,6 @@ def build_cumulative_heatmaps_and_json():
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
 
-    # Günlük takvim kayıtları
     rows = cur.execute(
         "SELECT * FROM kayitlar ORDER BY tarih ASC, saat_slot ASC"
     ).fetchall()
@@ -277,7 +275,6 @@ def build_cumulative_heatmaps_and_json():
             "bordo": r["bordo_oran"],
         }
 
-    # Kümülatif ortalama hesaplama
     kumulatif = {
         "istanbul": {"hafta_ici": {}, "hafta_sonu": {}},
         "ankara": {"hafta_ici": {}, "hafta_sonu": {}},
@@ -308,7 +305,6 @@ def build_cumulative_heatmaps_and_json():
             "bordo": round(r["ort_bordo"], 2),
         }
 
-    # Kümülatif görsel harita birleştirme (aynı şehir + gün tipi + saat slotundaki PNG ortalaması)
     KUMULATIF_DIR.mkdir(parents=True, exist_ok=True)
     grouped_files = {}
     for r in rows:
@@ -378,7 +374,6 @@ def main():
         build_cumulative_heatmaps_and_json()
     else:
         now = dt.datetime.now()
-        # En yakın 15 dk slotuna yuvarla
         minute = (now.minute // 15) * 15
         slot_str = f"{now.hour:02d}:{minute:02d}"
         tarih_str = now.strftime("%Y-%m-%d")
