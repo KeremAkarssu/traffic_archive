@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>İstanbul & Ankara Trafik Arşivi ve Kümülatif Karar Haritası</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .leaflet-container { font-family: 'Inter', system-ui, sans-serif; }
+    .slot-btn { transition: all 0.15s ease; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <!-- Üst Bilgi ve Kontroller -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          T
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            Trafik Arşivi & Kümülatif Karar Haritası
+          </h1>
+          <p class="text-xs text-slate-500">
+            06:30 – 17:00 (15 dk aralık) • İstanbul & Ankara • Hafta İçi / Hafta Sonu
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Şehir Seçimi -->
+        <div class="inline-flex rounded-lg bg-slate-100 p-1" role="group">
+          <button id="btn-city-istanbul" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm">
+            İstanbul
+          </button>
+          <button id="btn-city-ankara" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">
+            Ankara
+          </button>
+        </div>
+
+        <!-- Gün Tipi (Hafta İçi / Hafta Sonu) -->
+        <div class="inline-flex rounded-lg bg-slate-100 p-1" role="group">
+          <button id="btn-day-hafta_ici" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm">
+            Hafta İçi
+          </button>
+          <button id="btn-day-hafta_sonu" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">
+            Hafta Sonu
+          </button>
+        </div>
+
+        <!-- JSON İçe Aktar -->
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+          <span>trafik_ozet.json Yükle</span>
+          <input id="file-json-input" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Veri Modu Uyarı Şeridi -->
+    <div id="data-mode-banner" class="bg-amber-50 border-t border-amber-200 px-4 py-1.5 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+      <span>
+        <strong>Örnek / Demo Veri Modu:</strong> Arayüzü test etmeniz için örnek trafik yoğunluğu verileri gösterilmektedir. Kendi topladığınız gerçek arşivi görmek için <code>trafik_arsivleyici.py</code> ile üretilen <code>trafik_ozet.json</code> dosyasını yükleyin.
+      </span>
+      <span id="data-status-badge" class="font-semibold text-amber-800">Demo Verisi Aktif</span>
+    </div>
+  </header>
+
+  <!-- Ana İçerik -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+    <!-- Sol Panel: Takvim, Saat Seçici & Çıkış Saati Önerici -->
+    <aside class="lg:col-span-4 space-y-4">
+      <!-- Görünüm Modu -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-800">Arşiv Modu</h2>
+          <div class="inline-flex rounded-lg bg-slate-100 p-1">
+            <button id="btn-mode-kumulatif" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm">
+              Kümülatif
+            </button>
+            <button id="btn-mode-takvim" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">
+              Günlük Takvim
+            </button>
+          </div>
+        </div>
+
+        <!-- Takvim Seçici (Günlük Modda Aktif) -->
+        <div id="calendar-section" class="hidden space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-600">Kayıtlı Gün Seçin</span>
+            <span id="calendar-day-type-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium"></span>
+          </div>
+          <div id="calendar-days-grid" class="grid grid-cols-3 gap-1.5 max-h-40 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Çıkış Saati Karar Aracı -->
+        <div class="pt-3 border-t border-slate-100 mt-2 space-y-2">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">
+            En Uygun Çıkış Saati Bulucu
+          </h3>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">Başlangıç</label>
+              <select id="select-range-start" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">Bitiş</label>
+              <select id="select-range-end" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white"></select>
+            </div>
+          </div>
+          <div id="best-departure-box" class="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-900">
+            <!-- JS ile doldurulacak -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 15 Dakikalık Zaman Dilimleri -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-bold text-slate-800">Saat Dilimi (06:30 – 17:00)</h2>
+          <span id="selected-time-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-900 text-white">
+            08:30
+          </span>
+        </div>
+        <input id="time-slider" type="range" min="0" max="42" value="8" class="w-full accent-slate-900 mb-3 cursor-pointer" />
+        <div id="time-slots-grid" class="grid grid-cols-5 gap-1.5 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+    </aside>
+
+    <!-- Sağ Panel: Harita, Renk Dağılımı & Günlük Eğri -->
+    <section class="lg:col-span-8 space-y-4">
+      <!-- Harita Kartı -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="map-title" class="text-base font-bold text-slate-900">
+              İstanbul — Kümülatif Hafta İçi (08:30)
+            </h2>
+            <p id="map-subtitle" class="text-xs text-slate-500">
+              Ana arterlerdeki ortalama trafik renk yoğunluğu
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span> Akıcı</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500"></span> Orta</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500"></span> Yoğun</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-900"></span> Durma</span>
+          </div>
+        </div>
+
+        <!-- Leaflet Harita -->
+        <div id="map" class="w-full rounded-lg border border-slate-200 z-10" style="height: 380px;"></div>
+
+        <!-- Seçili Slot Metrikleri -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
+          <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+            <div class="text-[11px] text-slate-500">Yoğunluk Skoru</div>
+            <div id="stat-skor" class="text-lg font-bold text-slate-900">—</div>
+          </div>
+          <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5">
+            <div class="text-[11px] text-emerald-700">Akıcı (Yeşil)</div>
+            <div id="stat-yesil" class="text-lg font-bold text-emerald-800">—</div>
+          </div>
+          <div class="rounded-lg bg-amber-50 border border-amber-200 p-2.5">
+            <div class="text-[11px] text-amber-700">Orta (Turuncu)</div>
+            <div id="stat-turuncu" class="text-lg font-bold text-amber-800">—</div>
+          </div>
+          <div class="rounded-lg bg-red-50 border border-red-200 p-2.5">
+            <div class="text-[11px] text-red-700">Yoğun (Kırmızı)</div>
+            <div id="stat-kirmizi" class="text-lg font-bold text-red-800">—</div>
+          </div>
+          <div class="rounded-lg bg-rose-50 border border-rose-200 p-2.5">
+            <div class="text-[11px] text-rose-900">Durma (Bordo)</div>
+            <div id="stat-bordo" class="text-lg font-bold text-rose-950">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 06:30 - 17:00 Kümülatif Karşılaştırma Grafiği -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-bold text-slate-800">
+            06:30 – 17:00 Kümülatif Yoğunluk Eğrisi (Hafta İçi vs. Hafta Sonu)
+          </h2>
+          <span class="text-xs text-slate-500">0 = Çok Akıcı, 100 = Kilitli</span>
+        </div>
+        <div class="relative h-64">
+          <canvas id="traffic-chart"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // --- SABİTLER & KOORDİNATLAR ---
+    const CITY_CONFIG = {
+      istanbul: {
+        ad: "İstanbul",
+        center: [41.0138, 28.9497],
+        zoom: 11,
+        corridors: [
+          { name: "D-100 (Avcılar – Mecidiyeköy)", baseFactor: 1.15, coords: [[40.985, 28.725], [41.002, 28.835], [41.032, 28.902], [41.067, 28.995]] },
+          { name: "15 Temmuz Şehitler Köprüsü Hattı", baseFactor: 1.25, coords: [[41.067, 28.995], [41.045, 29.034], [41.022, 29.068], [41.001, 29.105]] },
+          { name: "TEM Otoyolu (Mahmutbey – FSM)", baseFactor: 1.10, coords: [[41.062, 28.815], [41.088, 28.935], [41.091, 29.061], [41.072, 29.165]] },
+          { name: "Basın Ekspres Yolu", baseFactor: 1.05, coords: [[41.005, 28.818], [41.035, 28.812], [41.062, 28.815]] },
+          { name: "Sahil Yolu (Bakırköy – Eminönü)", baseFactor: 0.90, coords: [[40.974, 28.872], [40.992, 28.931], [41.016, 28.972]] }
+        ]
+      },
+      ankara: {
+        ad: "Ankara",
+        center: [39.9334, 32.8597],
+        zoom: 12,
+        corridors: [
+          { name: "Eskişehir Yolu (Ümitköy – Kızılay)", baseFactor: 1.15, coords: [[39.898, 32.705], [39.908, 32.775], [39.914, 32.815], [39.921, 32.854]] },
+          { name: "Konya Yolu / Mevlana Bulvarı", baseFactor: 1.10, coords: [[39.855, 32.815], [39.895, 32.818], [39.935, 32.825]] },
+          { name: "İstanbul Yolu (Eryaman – Akköprü)", baseFactor: 1.05, coords: [[39.978, 32.695], [39.958, 32.765], [39.948, 32.832]] },
+          { name: "Atatürk Bulvarı (Kızılay – Ulus)", baseFactor: 1.00, coords: [[39.905, 32.858], [39.921, 32.854], [39.942, 32.854]] },
+          { name: "Turan Güneş Bulvarı (Çankaya)", baseFactor: 0.90, coords: [[39.855, 32.862], [39.882, 32.861], [39.905, 32.858]] }
+        ]
+      }
+    };
+
+    function buildSlots() {
+      const slots = [];
+      let h = 6, m = 30;
+      while (h < 17 || (h === 17 && m === 0)) {
+        slots.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+        m += 15;
+        if (m >= 60) { m = 0; h += 1; }
+      }
+      return slots;
+    }
+    const TIME_SLOTS = buildSlots();
+
+    // Demo veri üretici (kullanıcı kendi JSON'ını yükleyene kadar arayüzü canlı gösterir)
+    function createDemoData() {
+      const kumulatif = {
+        istanbul: { hafta_ici: {}, hafta_sonu: {} },
+        ankara: { hafta_ici: {}, hafta_sonu: {} }
+      };
+
+      TIME_SLOTS.forEach((slot, idx) => {
+        const hour = 6.5 + idx * 0.25;
+        // İstanbul Hafta İçi: 08:00-09:30 ve 16:00-17:00 zirve
+        const istWeekday = Math.min(92, Math.max(18,
+          28 + 52 * Math.exp(-Math.pow((hour - 8.5) / 1.15, 2)) + 44 * Math.exp(-Math.pow((hour - 16.7) / 1.3, 2))
+        ));
+        // İstanbul Hafta Sonu: öğle sonrası kademeli artış
+        const istWeekend = Math.min(75, Math.max(14,
+          16 + 42 * Math.exp(-Math.pow((hour - 14.5) / 2.2, 2))
+        ));
+        // Ankara Hafta İçi: 08:15-09:15 ve 16:30 zirve
+        const ankWeekday = Math.min(82, Math.max(14,
+          20 + 46 * Math.exp(-Math.pow((hour - 8.4) / 0.95, 2)) + 36 * Math.exp(-Math.pow((hour - 16.6) / 1.1, 2))
+        ));
+        // Ankara Hafta Sonu
+        const ankWeekend = Math.min(60, Math.max(12,
+          14 + 28 * Math.exp(-Math.pow((hour - 14.2) / 2.3, 2))
+        ));
+
+        const toBreakdown = (skor) => {
+          const s = Math.round(skor * 10) / 10;
+          const bordo = Math.max(0, Math.round((s > 60 ? (s - 55) * 0.45 : 2) * 10) / 10);
+          const kirmizi = Math.max(2, Math.round((s * 0.42) * 10) / 10);
+          const turuncu = Math.max(5, Math.round((s * 0.35) * 10) / 10);
+          const yesil = Math.max(5, Math.round((100 - bordo - kirmizi - turuncu) * 10) / 10);
+          return { ornek_sayisi: 12, skor: s, yesil, turuncu, kirmizi, bordo };
+        };
+
+        kumulatif.istanbul.hafta_ici[slot] = toBreakdown(istWeekday);
+        kumulatif.istanbul.hafta_sonu[slot] = toBreakdown(istWeekend);
+        kumulatif.ankara.hafta_ici[slot] = toBreakdown(ankWeekday);
+        kumulatif.ankara.hafta_sonu[slot] = toBreakdown(ankWeekend);
+      });
+
+      // Örnek 7 günlük takvim arşivi
+      const takvim = [];
+      const baseDate = new Date(2026, 11, 8); // 8 Aralık 2026
+      for (let d = 0; d < 7; d++) {
+        const dtObj = new Date(baseDate.getTime() + d * 86400000);
+        const y = dtObj.getFullYear();
+        const m = String(dtObj.getMonth() + 1).padStart(2, '0');
+        const day = String(dtObj.getDate()).padStart(2, '0');
+        const tarih = `${y}-${m}-${day}`;
+        const gunTipi = (dtObj.getDay() === 0 || dtObj.getDay() === 6) ? "hafta_sonu" : "hafta_ici";
+        const kayitlar = { istanbul: {}, ankara: {} };
+        TIME_SLOTS.forEach((slot, idx) => {
+          const jitter = ((d * 7 + idx * 3) % 11) - 5;
+          ["istanbul", "ankara"].forEach(city => {
+            const base = kumulatif[city][gunTipi][slot];
+            const s = Math.min(98, Math.max(8, Math.round((base.skor + jitter) * 10) / 10));
+            kayitlar[city][slot] = { ...base, skor: s };
+          });
+        });
+        takvim.push({ tarih, gun_tipi: gunTipi, kayitlar });
+      }
+
+      return { mod: "demo", saat_slotlari: TIME_SLOTS, kumulatif, takvim };
+    }
+
+    // --- UYGULAMA DURUMU ---
+    let appData = createDemoData();
+    let state = {
+      city: "istanbul",
+      dayType: "hafta_ici",
+      mode: "kumulatif", // 'kumulatif' | 'takvim'
+      slotIndex: 8,      // 08:30
+      selectedDate: appData.takvim[0]?.tarih || null,
+      rangeStart: 2,     // 07:00
+      rangeEnd: 14       // 10:00
+    };
+
+    // --- HARİTA KURULUMU (ArcGIS Street Map) ---
+    const map = L.map("map").setView(CITY_CONFIG.istanbul.center, CITY_CONFIG.istanbul.zoom);
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      { attribution: "Tiles &copy; Esri" }
+    ).addTo(map);
+    const corridorLayer = L.layerGroup().addTo(map);
+
+    function scoreToColor(skor) {
+      if (skor < 32) return "#10b981"; // Yeşil
+      if (skor < 52) return "#f59e0b"; // Turuncu
+      if (skor < 72) return "#ef4444"; // Kırmızı
+      return "#7f1d1d";                // Bordo
+    }
+
+    function scoreToLabel(skor) {
+      if (skor < 32) return "Akıcı";
+      if (skor < 52) return "Orta Yoğun";
+      if (skor < 72) return "Yoğun";
+      return "Durma Noktası";
+    }
+
+    // --- GRAFİK KURULUMU ---
+    const ctxChart = document.getElementById("traffic-chart").getContext("2d");
+    const trafficChart = new Chart(ctxChart, {
+      type: "line",
+      data: {
+        labels: TIME_SLOTS,
+        datasets: [
+          {
+            label: "Hafta İçi",
+            data: [],
+            borderColor: "#0f172a",
+            backgroundColor: "rgba(15, 23, 42, 0.08)",
+            borderWidth: 2.5,
+            tension: 0.35,
+            fill: true,
+            pointRadius: 2
+          },
+          {
+            label: "Hafta Sonu",
+            data: [],
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.08)",
+            borderWidth: 2,
+            borderDash: [5, 4],
+            tension: 0.35,
+            fill: false,
+            pointRadius: 2
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          y: { min: 0, max: 100, title: { display: true, text: "Yoğunluk Skoru" } },
+          x: { ticks: { maxTicksLimit: 12 } }
+        }
+      }
+    });
+
+    // --- YARDIMCI VERİ OKUMA ---
+    function getSlotMetrics(city, dayType, slot, mode, selectedDate) {
+      if (mode === "takvim" && selectedDate) {
+        const dayObj = appData.takvim.find(d => d.tarih === selectedDate);
+        const rec = dayObj?.kayitlar?.[city]?.[slot];
+        if (rec) return rec;
+      }
+      return appData.kumulatif?.[city]?.[dayType]?.[slot] || {
+        skor: 0, yesil: 0, turuncu: 0, kirmizi: 0, bordo: 0, ornek_sayisi: 0
+      };
+    }
+
+    // --- ARAYÜZ GÜNCELLEME ---
+    function renderAll() {
+      const slot = TIME_SLOTS[state.slotIndex];
+      const cityCfg = CITY_CONFIG[state.city];
+      const metrics = getSlotMetrics(state.city, state.dayType, slot, state.mode, state.selectedDate);
+
+      // Buton stilleri
+      ["istanbul", "ankara"].forEach(c => {
+        const btn = document.getElementById(`btn-city-${c}`);
+        btn.className = state.city === c
+          ? "px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm"
+          : "px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900";
+      });
+      ["hafta_ici", "hafta_sonu"].forEach(d => {
+        const btn = document.getElementById(`btn-day-${d}`);
+        btn.className = state.dayType === d
+          ? "px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm"
+          : "px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900";
+      });
+      ["kumulatif", "takvim"].forEach(m => {
+        const btn = document.getElementById(`btn-mode-${m}`);
+        btn.className = state.mode === m
+          ? "px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm"
+          : "px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900";
+      });
+
+      // Takvim bölümü görünürlüğü
+      const calSec = document.getElementById("calendar-section");
+      if (state.mode === "takvim") {
+        calSec.classList.remove("hidden");
+        renderCalendarDays();
+      } else {
+        calSec.classList.add("hidden");
+      }
+
+      // Başlıklar
+      const dayLabel = state.dayType === "hafta_ici" ? "Hafta İçi" : "Hafta Sonu";
+      document.getElementById("map-title").textContent = state.mode === "takvim" && state.selectedDate
+        ? `${cityCfg.ad} — ${state.selectedDate} (${slot})`
+        : `${cityCfg.ad} — Kümülatif ${dayLabel} (${slot})`;
+      document.getElementById("map-subtitle").textContent = state.mode === "takvim"
+        ? "Seçilen günün 15 dakikalık arşiv kaydı"
+        : `Toplanan ${metrics.ornek_sayisi || 0} günlük ölçümün ortalama trafik haritası`;
+
+      document.getElementById("selected-time-badge").textContent = slot;
+      document.getElementById("time-slider").value = state.slotIndex;
+
+      // Metrik kartları
+      document.getElementById("stat-skor").textContent = `${metrics.skor} (${scoreToLabel(metrics.skor)})`;
+      document.getElementById("stat-yesil").textContent = `%${metrics.yesil}`;
+      document.getElementById("stat-turuncu").textContent = `%${metrics.turuncu}`;
+      document.getElementById("stat-kirmizi").textContent = `%${metrics.kirmizi}`;
+      document.getElementById("stat-bordo").textContent = `%${metrics.bordo}`;
+
+      // Harita koridorlarını renklerle çiz
+      corridorLayer.clearLayers();
+      cityCfg.corridors.forEach(corr => {
+        const localScore = Math.min(100, Math.max(0, Math.round(metrics.skor * corr.baseFactor)));
+        const color = scoreToColor(localScore);
+        const line = L.polyline(corr.coords, {
+          color,
+          weight: 7,
+          opacity: 0.88
+        }).addTo(corridorLayer);
+        line.bindPopup(`<strong>${corr.name}</strong><br/>Tahmini Skor: ${localScore} (${scoreToLabel(localScore)})`);
+      });
+
+      // Saat slotları ızgarası
+      renderTimeSlotsGrid();
+
+      // En iyi çıkış saati hesapla
+      renderBestDeparture();
+
+      // Grafik güncelle
+      const weekdaySeries = TIME_SLOTS.map(s => appData.kumulatif?.[state.city]?.hafta_ici?.[s]?.skor ?? 0);
+      const weekendSeries = TIME_SLOTS.map(s => appData.kumulatif?.[state.city]?.hafta_sonu?.[s]?.skor ?? 0);
+      trafficChart.data.datasets[0].data = weekdaySeries;
+      trafficChart.data.datasets[1].data = weekendSeries;
+      trafficChart.update();
+    }
+
+    function renderCalendarDays() {
+      const grid = document.getElementById("calendar-days-grid");
+      grid.innerHTML = "";
+      if (!appData.takvim || appData.takvim.length === 0) {
+        grid.innerHTML = '<div class="col-span-3 text-xs text-slate-400">Kayıtlı gün yok.</div>';
+        return;
+      }
+      appData.takvim.forEach(d => {
+        const active = d.tarih === state.selectedDate;
+        const btn = document.createElement("button");
+        btn.className = `px-2 py-1.5 rounded-lg text-[11px] font-medium border text-left ${
+          active ? "bg-slate-900 text-white border-slate-900" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+        }`;
+        const labelTip = d.gun_tipi === "hafta_ici" ? "H.İçi" : "H.Sonu";
+        btn.innerHTML = `<div class="font-semibold">${d.tarih}</div><div class="opacity-75 text-[10px]">${labelTip}</div>`;
+        btn.addEventListener("click", () => {
+          state.selectedDate = d.tarih;
+          state.dayType = d.gun_tipi;
+          renderAll();
+        });
+        grid.appendChild(btn);
+      });
+      const selObj = appData.takvim.find(d => d.tarih === state.selectedDate);
+      document.getElementById("calendar-day-type-pill").textContent = selObj
+        ? (selObj.gun_tipi === "hafta_ici" ? "Hafta İçi" : "Hafta Sonu")
+        : "";
+    }
+
+    function renderTimeSlotsGrid() {
+      const grid = document.getElementById("time-slots-grid");
+      grid.innerHTML = "";
+      TIME_SLOTS.forEach((slot, idx) => {
+        const m = getSlotMetrics(state.city, state.dayType, slot, state.mode, state.selectedDate);
+        const active = idx === state.slotIndex;
+        const dotColor = scoreToColor(m.skor);
+        const btn = document.createElement("button");
+        btn.className = `slot-btn px-1.5 py-1.5 rounded-md text-[11px] font-semibold border flex items-center justify-center gap-1 ${
+          active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+        }`;
+        btn.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0" style="background:${dotColor}"></span><span>${slot}</span>`;
+        btn.addEventListener("click", () => {
+          state.slotIndex = idx;
+          renderAll();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderBestDeparture() {
+      const start = Math.min(state.rangeStart, state.rangeEnd);
+      const end = Math.max(state.rangeStart, state.rangeEnd);
+      let bestSlot = TIME_SLOTS[start];
+      let bestScore = Infinity;
+      let worstSlot = TIME_SLOTS[start];
+      let worstScore = -1;
+
+      for (let i = start; i <= end; i++) {
+        const s = TIME_SLOTS[i];
+        const m = appData.kumulatif?.[state.city]?.[state.dayType]?.[s];
+        if (!m) continue;
+        if (m.skor < bestScore) { bestScore = m.skor; bestSlot = s; }
+        if (m.skor > worstScore) { worstScore = m.skor; worstSlot = s; }
+      }
+
+      const box = document.getElementById("best-departure-box");
+      if (bestScore === Infinity) {
+        box.textContent = "Bu aralık için veri bulunamadı.";
+        return;
+      }
+      box.innerHTML = `
+        <div class="font-bold">Önerilen Çıkış: ${bestSlot} (Skor: ${bestScore})</div>
+        <div class="text-[11px] mt-0.5 opacity-85">
+          En yoğun saat: ${worstSlot} (Skor: ${worstScore}). ${bestSlot} çıkışında trafik %${Math.max(0, Math.round(worstScore - bestScore))} puan daha akıcı.
+        </div>
+      `;
+    }
+
+    // --- OLAY DİNLEYİCİLERİ ---
+    document.getElementById("btn-city-istanbul").addEventListener("click", () => {
+      state.city = "istanbul";
+      map.setView(CITY_CONFIG.istanbul.center, CITY_CONFIG.istanbul.zoom);
+      renderAll();
+    });
+    document.getElementById("btn-city-ankara").addEventListener("click", () => {
+      state.city = "ankara";
+      map.setView(CITY_CONFIG.ankara.center, CITY_CONFIG.ankara.zoom);
+      renderAll();
+    });
+    document.getElementById("btn-day-hafta_ici").addEventListener("click", () => {
+      state.dayType = "hafta_ici";
+      renderAll();
+    });
+    document.getElementById("btn-day-hafta_sonu").addEventListener("click", () => {
+      state.dayType = "hafta_sonu";
+      renderAll();
+    });
+    document.getElementById("btn-mode-kumulatif").addEventListener("click", () => {
+      state.mode = "kumulatif";
+      renderAll();
+    });
+    document.getElementById("btn-mode-takvim").addEventListener("click", () => {
+      state.mode = "takvim";
+      renderAll();
+    });
+    document.getElementById("time-slider").addEventListener("input", (e) => {
+      state.slotIndex = Number(e.target.value);
+      renderAll();
+    });
+
+    // Aralık seçicileri doldur
+    const selStart = document.getElementById("select-range-start");
+    const selEnd = document.getElementById("select-range-end");
+    TIME_SLOTS.forEach((s, idx) => {
+      selStart.add(new Option(s, idx, false, idx === state.rangeStart));
+      selEnd.add(new Option(s, idx, false, idx === state.rangeEnd));
+    });
+    selStart.addEventListener("change", (e) => {
+      state.rangeStart = Number(e.target.value);
+      renderBestDeparture();
+    });
+    selEnd.addEventListener("change", (e) => {
+      state.rangeEnd = Number(e.target.value);
+      renderBestDeparture();
+    });
+
+    // JSON Dosyası İçe Aktarma
+    document.getElementById("file-json-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed.kumulatif) throw new Error("Geçersiz JSON formatı");
+          appData = parsed;
+          state.selectedDate = appData.takvim?.[0]?.tarih || null;
+          const banner = document.getElementById("data-mode-banner");
+          banner.className = "bg-emerald-50 border-t border-emerald-200 px-4 py-1.5 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2";
+          banner.innerHTML = `<span><strong>Gerçek Arşiv Verisi Yüklendi:</strong> ${appData.takvim?.length || 0} günlük arşiv analiz ediliyor.</span><span class="font-semibold">Canlı Arşiv Modu</span>`;
+          renderAll();
+        } catch (err) {
+          const banner = document.getElementById("data-mode-banner");
+          banner.className = "bg-red-50 border-t border-red-200 px-4 py-1.5 text-xs text-red-900 flex items-center justify-between";
+          banner.textContent = "JSON dosyası okunamadı. Lütfen trafik_arsivleyici.py tarafından üretilen trafik_ozet.json dosyasını seçin.";
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
