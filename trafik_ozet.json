@@ -1,5 +1,5 @@
 {
-  "olusturma_zamani": "2026-12-17T18:29:31",
+  "olusturma_zamani": "2026-12-17T19:06:32",
   "mod": "gercek_arsiv",
   "saat_slotlari": [
     "00:15",
@@ -430,12 +430,12 @@
           "bordo": 18.35
         },
         "19:00": {
-          "ornek_sayisi": 1,
-          "skor": 47.56,
-          "yesil": 37.69,
-          "turuncu": 24.06,
-          "kirmizi": 26.41,
-          "bordo": 11.84
+          "ornek_sayisi": 2,
+          "skor": 49.53,
+          "yesil": 35.17,
+          "turuncu": 24.0,
+          "kirmizi": 28.04,
+          "bordo": 12.79
         },
         "19:45": {
           "ornek_sayisi": 2,
@@ -859,12 +859,12 @@
           "bordo": 2.82
         },
         "19:00": {
-          "ornek_sayisi": 1,
-          "skor": 22.76,
-          "yesil": 77.86,
-          "turuncu": 8.38,
-          "kirmizi": 12.76,
-          "bordo": 1.0
+          "ornek_sayisi": 2,
+          "skor": 22.58,
+          "yesil": 77.96,
+          "turuncu": 8.66,
+          "kirmizi": 12.45,
+          "bordo": 0.93
         },
         "19:45": {
           "ornek_sayisi": 2,
@@ -2017,6 +2017,14 @@
             "turuncu": 22.58,
             "kirmizi": 30.09,
             "bordo": 19.12
+          },
+          "19:00": {
+            "dosya": "arsiv/2026-12-17/istanbul/19-00.png",
+            "skor": 51.51,
+            "yesil": 32.65,
+            "turuncu": 23.95,
+            "kirmizi": 29.67,
+            "bordo": 13.74
           }
         },
         "ankara": {
@@ -2227,6 +2235,14 @@
             "turuncu": 10.49,
             "kirmizi": 16.31,
             "bordo": 1.89
+          },
+          "19:00": {
+            "dosya": "arsiv/2026-12-17/ankara/19-00.png",
+            "skor": 22.4,
+            "yesil": 78.06,
+            "turuncu": 8.95,
+            "kirmizi": 12.13,
+            "bordo": 0.86
           }
         }
       }
