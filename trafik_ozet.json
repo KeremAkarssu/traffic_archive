@@ -1,5 +1,5 @@
 {
-  "olusturma_zamani": "2027-01-01T01:23:51",
+  "olusturma_zamani": "2027-01-01T01:28:18",
   "mod": "gercek_arsiv",
   "saat_slotlari": [
     "00:15",
@@ -143,9 +143,9 @@
         },
         "01:15": {
           "ornek_sayisi": 14,
-          "skor": 16.79,
-          "yesil": 86.22,
-          "turuncu": 8.19,
+          "skor": 16.8,
+          "yesil": 86.21,
+          "turuncu": 8.2,
           "kirmizi": 5.51,
           "bordo": 0.08
         },
@@ -11964,10 +11964,10 @@
           },
           "01:15": {
             "dosya": "arsiv/2027-01-01/istanbul/01-15.png",
-            "skor": 18.48,
-            "yesil": 83.04,
-            "turuncu": 9.83,
-            "kirmizi": 6.89,
+            "skor": 18.53,
+            "yesil": 82.91,
+            "turuncu": 9.94,
+            "kirmizi": 6.91,
             "bordo": 0.24
           }
         },
